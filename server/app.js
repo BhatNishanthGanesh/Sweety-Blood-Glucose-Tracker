@@ -4,6 +4,7 @@ const cors = require("cors");
 
 const authRoutes = require("./routes/authRoutes");
 const readingsRoutes = require("./routes/readingsRoutes");
+const reportsRoutes = require("./routes/reportsRoutes");
 
 const app = express();
 
@@ -12,5 +13,6 @@ app.use(express.json());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/readings", readingsRoutes);
+app.use("/api/reports", reportsRoutes);
 
 module.exports = app;
