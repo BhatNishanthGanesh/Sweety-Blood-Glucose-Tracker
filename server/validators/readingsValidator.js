@@ -97,6 +97,7 @@ const validateDailyReading = async (client, userId, readingDate, timeSlot, exclu
 };
 
 module.exports = {
+    isValidDate,
     validateReading,
     validateDailyReading,
     isFutureDate,

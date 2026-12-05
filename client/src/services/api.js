@@ -4,7 +4,7 @@ const request = async (path, { method = "GET", body, authenticated = true } = {}
   const headers = {};
   const token = localStorage.getItem("token");
 
-  if (path.startsWith("/readings")) {
+  if (path.startsWith("/readings") || path.startsWith("/reports")) {
     headers["X-Timezone-Offset"] = String(new Date().getTimezoneOffset());
   }
   if (authenticated && token) {
@@ -42,4 +42,10 @@ export const api = {
     request(`/readings/${id}`, { method: "PUT", body: reading }),
   deleteReading: (id) =>
     request(`/readings/${id}`, { method: "DELETE" }),
+  getDailyReport: (date) =>
+    request(`/reports/daily?date=${encodeURIComponent(date)}`),
+  getMonthToDateReport: (date) =>
+    request(`/reports/month-to-date?date=${encodeURIComponent(date)}`),
+  getMonthlyReport: (date) =>
+    request(`/reports/monthly?date=${encodeURIComponent(date)}`),
 };

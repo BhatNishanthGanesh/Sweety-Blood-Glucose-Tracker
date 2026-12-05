@@ -27,3 +27,8 @@ npm start
 Create an account or log in, then open `/dashboard` to add, filter, edit, and
 delete readings. The API routes under `/api/readings` require the JWT returned
 by `/api/auth/login` as a `Bearer` token.
+
+Open `/reports` while logged in to view daily, month-to-date, and previous
+month reports. The authenticated report endpoints are `/api/reports/daily`,
+`/api/reports/month-to-date`, and `/api/reports/monthly`; each accepts a
+`YYYY-MM-DD` `date` query parameter.

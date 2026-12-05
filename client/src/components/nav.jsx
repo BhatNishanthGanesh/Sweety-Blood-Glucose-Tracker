@@ -41,6 +41,12 @@ const Navbar = () => {
                 >
                   My readings
                 </Link>
+                <Link
+                  to="/reports"
+                  className="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:text-blue-600 transition"
+                >
+                  Reports
+                </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -118,6 +124,13 @@ const Navbar = () => {
                   className="w-full px-4 py-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition"
                 >
                   My readings
+                </Link>
+                <Link
+                  to="/reports"
+                  onClick={closeMenu}
+                  className="w-full px-4 py-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition"
+                >
+                  Reports
                 </Link>
                 <button
                   type="button"
