@@ -4,8 +4,14 @@ import { Link } from "react-router-dom";
 
 const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const isLoggedIn = Boolean(localStorage.getItem("token"));
 
   const closeMenu = () => setMenuOpen(false);
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    window.location.href = "/";
+  };
 
   return (
     <nav className="sticky top-0 z-50 bg-white border-b border-slate-200">
@@ -27,19 +33,38 @@ const Navbar = () => {
 
 
           <div className="hidden sm:flex items-center gap-3">
-            <Link
-              to="/login"
-              className="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:text-blue-600 transition"
-            >
-              Login
-            </Link>
-
-            <Link
-              to="/signup"
-              className="px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 shadow-sm transition"
-            >
-              Get Started
-            </Link>
+            {isLoggedIn ? (
+              <>
+                <Link
+                  to="/dashboard"
+                  className="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:text-blue-600 transition"
+                >
+                  My readings
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 shadow-sm transition"
+                >
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="px-5 py-2.5 text-sm font-semibold text-slate-600 hover:text-blue-600 transition"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/signup"
+                  className="px-5 py-2.5 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 shadow-sm transition"
+                >
+                  Get Started
+                </Link>
+              </>
+            )}
           </div>
 
           <button
@@ -85,21 +110,41 @@ const Navbar = () => {
 
         {menuOpen && (
           <div className="sm:hidden pt-4 pb-2 border-t border-slate-100 mt-3 flex flex-col gap-2">
-            <Link
-              to="/login"
-              onClick={closeMenu}
-              className="w-full px-4 py-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition"
-            >
-              Login
-            </Link>
-
-            <Link
-              to="/signup"
-              onClick={closeMenu}
-              className="w-full px-4 py-3 rounded-lg bg-blue-600 text-white text-sm font-semibold text-center hover:bg-blue-700 transition"
-            >
-              Get Started
-            </Link>
+            {isLoggedIn ? (
+              <>
+                <Link
+                  to="/dashboard"
+                  onClick={closeMenu}
+                  className="w-full px-4 py-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition"
+                >
+                  My readings
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="w-full px-4 py-3 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition"
+                >
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  onClick={closeMenu}
+                  className="w-full px-4 py-3 rounded-lg text-sm font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-600 transition"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/signup"
+                  onClick={closeMenu}
+                  className="w-full px-4 py-3 rounded-lg bg-blue-600 text-white text-sm font-semibold text-center hover:bg-blue-700 transition"
+                >
+                  Get Started
+                </Link>
+              </>
+            )}
           </div>
         )}
       </div>
