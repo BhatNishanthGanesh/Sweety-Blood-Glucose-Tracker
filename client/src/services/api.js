@@ -1,0 +1,45 @@
+const API_URL = process.env.REACT_APP_API_URL || "http://localhost:5000/api";
+
+const request = async (path, { method = "GET", body, authenticated = true } = {}) => {
+  const headers = {};
+  const token = localStorage.getItem("token");
+
+  if (path.startsWith("/readings")) {
+    headers["X-Timezone-Offset"] = String(new Date().getTimezoneOffset());
+  }
+  if (authenticated && token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const response = await fetch(`${API_URL}${path}`, {
+    method,
+    headers,
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  const data = await response.json();
+
+  if (!response.ok) {
+    const error = new Error(data.message || "The request could not be completed.");
+    error.status = response.status;
+    throw error;
+  }
+
+  return data;
+};
+
+export const api = {
+  login: (credentials) =>
+    request("/auth/login", { method: "POST", body: credentials, authenticated: false }),
+  signup: (details) =>
+    request("/auth/signup", { method: "POST", body: details, authenticated: false }),
+  getReadings: () => request("/readings"),
+  addReading: (reading) =>
+    request("/readings", { method: "POST", body: reading }),
+  updateReading: (id, reading) =>
+    request(`/readings/${id}`, { method: "PUT", body: reading }),
+  deleteReading: (id) =>
+    request(`/readings/${id}`, { method: "DELETE" }),
+};
