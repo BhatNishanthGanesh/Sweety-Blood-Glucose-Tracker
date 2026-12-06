@@ -18,6 +18,7 @@ COPY --chown=node:node config ./config
 COPY --chown=node:node controllers ./controllers
 COPY --chown=node:node middleware ./middleware
 COPY --chown=node:node routes ./routes
+COPY --chown=node:node scripts ./scripts
 COPY --chown=node:node validators ./validators
 
 USER node

@@ -22,6 +22,7 @@ The application is made up of:
 - [Access the application](#access-the-application)
 - [Useful Docker commands](#useful-docker-commands)
 - [Database and persistence](#database-and-persistence)
+- [Seed demo data](#seed-demo-data)
 - [Local development without Docker](#local-development-without-docker)
 - [Troubleshooting](#troubleshooting)
 - [Project structure](#project-structure)
@@ -167,6 +168,41 @@ docker compose up --build -d
   remains and initialization migrations do not run again. Apply future schema
   migrations to that database explicitly; do not delete the volume to apply a
   schema change.
+
+## Seed demo data
+
+The seed command creates a fictional demo account and eight sample readings:
+all four supported time slots on December 4 and 5, 2026. Values range from 96
+to 153 mg/dL. The dates are historical and the readings satisfy the database's
+per-day, per-slot constraint.
+
+After the backend image has been built with the seed script, run this from the
+repository root to seed the Docker database:
+
+```shell
+docker compose exec backend npm run seed
+```
+
+If the backend image predates the seed script, rebuild it first:
+
+```shell
+docker compose up --build -d backend
+```
+
+For local backend development, run `npm run seed` from the `server` directory
+after configuring `server/.env` and applying the migrations.
+
+**Fictional local demo login**
+
+- Email: `demo@sweety.local`
+- Password: `SweetyDemo2026!`
+
+These credentials are for local/demo use only; do not use them in a public
+deployment. Seeding is an explicit command and does not run automatically when
+the backend starts. Re-running it does not add duplicate users or readings.
+If the demo email already exists, the seed preserves that user's name and
+password; therefore, the documented password is guaranteed only when the seed
+script creates the user initially.
 
 ## Local development without Docker
 
@@ -334,6 +370,7 @@ Sweety-Blood-Glucose-Tracker/
     │   ├── 002_create_users.sql
     │   └── 003_create_readings.sql
     ├── routes/
+    ├── scripts/
     ├── tests/
     └── validators/
 ```
