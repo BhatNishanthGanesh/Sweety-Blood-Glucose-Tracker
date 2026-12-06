@@ -13,6 +13,16 @@ import { validateReading } from "../validators/readings";
 const Dashboard = () => {
   const navigate = useNavigate();
   const [readings, setReadings] = useState([]);
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    limit: 20,
+    totalRecords: 0,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPreviousPage: false,
+  });
+  const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [dateFilter, setDateFilter] = useState("");
   const [formData, setFormData] = useState({
     reading_date: getLocalDate(),
@@ -35,27 +45,60 @@ const Dashboard = () => {
     }
   }, [navigate]);
 
-  const loadReadings = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
+
     if (!localStorage.getItem("token")) {
       navigate("/login", { replace: true });
-      return;
+      return () => {
+        active = false;
+      };
     }
 
     setLoading(true);
-    try {
-      const data = await api.getReadings();
-      setReadings(data.readings);
-      setErrorMessage("");
-    } catch (requestError) {
-      handleRequestError(requestError);
-    } finally {
-      setLoading(false);
-    }
-  }, [navigate, handleRequestError]);
+    setErrorMessage("");
 
-  useEffect(() => {
-    loadReadings();
-  }, [loadReadings]);
+    const fetchReadings = async () => {
+      let pageAdjusted = false;
+      try {
+        const data = await api.getReadings(page, 20, dateFilter || undefined);
+        if (!active) {
+          return;
+        }
+
+        const responsePagination = data.pagination || {
+          currentPage: page,
+          limit: 20,
+          totalRecords: data.readings.length,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPreviousPage: page > 1,
+        };
+        const lastPage = Math.max(responsePagination.totalPages, 1);
+        if (page > lastPage) {
+          pageAdjusted = true;
+          setPage(lastPage);
+          return;
+        }
+
+        setReadings(data.readings);
+        setPagination(responsePagination);
+      } catch (requestError) {
+        if (active) {
+          handleRequestError(requestError);
+        }
+      } finally {
+        if (active && !pageAdjusted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchReadings();
+    return () => {
+      active = false;
+    };
+  }, [page, dateFilter, refreshKey, navigate, handleRequestError]);
 
   const handleChange = (event) => {
     setFormData((current) => ({
@@ -96,7 +139,10 @@ const Dashboard = () => {
 
       resetForm();
       setSuccessMessage(data.message);
-      await loadReadings();
+      if (!isEditing) {
+        setPage(1);
+      }
+      setRefreshKey((current) => current + 1);
     } catch (requestError) {
       handleRequestError(requestError);
     } finally {
@@ -130,7 +176,7 @@ const Dashboard = () => {
         resetForm();
       }
       setSuccessMessage(data.message);
-      await loadReadings();
+      setRefreshKey((current) => current + 1);
     } catch (requestError) {
       handleRequestError(requestError);
     } finally {
@@ -138,9 +184,7 @@ const Dashboard = () => {
     }
   };
 
-  const visibleReadings = readings.filter(
-    (reading) => !dateFilter || reading.reading_date === dateFilter
-  );
+  const visibleReadings = readings;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800">
@@ -251,7 +295,7 @@ const Dashboard = () => {
             <div>
               <h2 className="text-xl font-bold text-slate-900">Your readings</h2>
               <p className="text-sm text-slate-500 mt-1">
-                {visibleReadings.length} {visibleReadings.length === 1 ? "reading" : "readings"}
+                {pagination.totalRecords} {pagination.totalRecords === 1 ? "reading" : "readings"}
               </p>
             </div>
             <div className="flex items-end gap-3">
@@ -263,7 +307,10 @@ const Dashboard = () => {
                   id="date_filter"
                   type="date"
                   value={dateFilter}
-                  onChange={(event) => setDateFilter(event.target.value)}
+                  onChange={(event) => {
+                    setDateFilter(event.target.value);
+                    setPage(1);
+                  }}
                   className="px-3 py-2 border border-slate-300 rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
@@ -337,6 +384,28 @@ const Dashboard = () => {
               </table>
             </div>
           )}
+
+          <div className="flex items-center justify-between gap-4 border-t border-slate-100 px-5 py-4 sm:px-7">
+            <button
+              type="button"
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              disabled={loading || page <= 1}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <p className="text-sm text-slate-600" aria-live="polite">
+              Page {page} of {Math.max(pagination.totalPages, 1)}
+            </p>
+            <button
+              type="button"
+              onClick={() => setPage((current) => current + 1)}
+              disabled={loading || page >= pagination.totalPages}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
         </section>
       </main>
       <Footer />

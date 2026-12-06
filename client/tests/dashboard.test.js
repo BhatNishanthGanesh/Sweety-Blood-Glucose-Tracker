@@ -1,11 +1,11 @@
 import React from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { api } from "../services/api";
-import { renderWithRouter } from "../test-utils";
-import Dashboard from "./dashboard";
+import { api } from "../src/services/api";
+import { renderWithRouter } from "../src/test-utils";
+import Dashboard from "../src/pages/dashboard";
 
-jest.mock("../services/api", () => ({
+jest.mock("../src/services/api", () => ({
   api: {
     getReadings: jest.fn(),
     addReading: jest.fn(),

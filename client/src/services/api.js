@@ -35,7 +35,13 @@ export const api = {
     request("/auth/login", { method: "POST", body: credentials, authenticated: false }),
   signup: (details) =>
     request("/auth/signup", { method: "POST", body: details, authenticated: false }),
-  getReadings: () => request("/readings"),
+  getReadings: (page = 1, limit = 20, date) => {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (date) {
+      params.set("date", date);
+    }
+    return request(`/readings?${params.toString()}`);
+  },
   addReading: (reading) =>
     request("/readings", { method: "POST", body: reading }),
   updateReading: (id, reading) =>
