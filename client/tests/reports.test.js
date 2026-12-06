@@ -1,10 +1,10 @@
 import React from "react";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { api } from "../services/api";
-import { renderWithRouter } from "../test-utils";
-import Reports from "./reports";
+import { api } from "../src/services/api";
+import { renderWithRouter } from "../src/test-utils";
+import Reports from "../src/pages/reports";
 
-jest.mock("../services/api", () => ({
+jest.mock("../src/services/api", () => ({
   api: {
     getDailyReport: jest.fn(),
     getMonthToDateReport: jest.fn(),

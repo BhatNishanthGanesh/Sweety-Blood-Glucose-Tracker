@@ -2,10 +2,28 @@ const pool = require("../config/db");
 const {
     validateReading,
     validateDailyReading,
+    isValidDate,
     isFutureDate,
     getTimezoneOffset,
     duplicateMessage,
 } = require("../validators/readingsValidator");
+
+const DEFAULT_PAGE = 1;
+const DEFAULT_LIMIT = 20;
+const MAX_LIMIT = 100;
+
+const parsePositiveInteger = (value, fallback) => {
+    if (value === undefined) {
+        return fallback;
+    }
+
+    if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) {
+        return null;
+    }
+
+    const parsedValue = Number(value);
+    return Number.isSafeInteger(parsedValue) ? parsedValue : null;
+};
 
 const lockReadingDates = async (client, userId, dates) => {
     const uniqueDates = [...new Set(dates)].sort();
@@ -19,22 +37,73 @@ const lockReadingDates = async (client, userId, dates) => {
 };
 
 const listReadings = async (req, res) => {
-    try {
-        const result = await pool.query(
-            `SELECT id, reading_date::text AS reading_date, time_slot, value, created_at, updated_at
-             FROM readings
-             WHERE user_id = $1
-             ORDER BY reading_date DESC,
-               CASE time_slot
-                 WHEN 'Morning (fasting)' THEN 1
-                 WHEN 'After breakfast' THEN 2
-                 WHEN 'After lunch' THEN 3
-                 WHEN 'After dinner' THEN 4
-               END ASC`,
-            [req.user.id]
-        );
+    const page = parsePositiveInteger(req.query.page, DEFAULT_PAGE);
+    const limit = parsePositiveInteger(req.query.limit, DEFAULT_LIMIT);
+    const date = req.query.date;
 
-        return res.status(200).json({ readings: result.rows });
+    if (page === null) {
+        return res.status(400).json({ message: "Page must be a positive integer." });
+    }
+    if (limit === null) {
+        return res.status(400).json({ message: "Limit must be a positive integer." });
+    }
+    if (limit > MAX_LIMIT) {
+        return res.status(400).json({ message: `Limit cannot exceed ${MAX_LIMIT}.` });
+    }
+    if (date !== undefined && (typeof date !== "string" || !isValidDate(date))) {
+        return res.status(400).json({ message: "Date must be a valid YYYY-MM-DD date." });
+    }
+
+    const offset = (page - 1) * limit;
+    if (!Number.isSafeInteger(offset)) {
+        return res.status(400).json({ message: "Page is too large." });
+    }
+
+    try {
+        const filter = date === undefined
+            ? "user_id = $1"
+            : "user_id = $1 AND reading_date = $2";
+        const filterParameters = date === undefined
+            ? [req.user.id]
+            : [req.user.id, date];
+        const [countResult, readingsResult] = await Promise.all([
+            pool.query(
+                `SELECT COUNT(*)::text AS total_records
+                 FROM readings
+                 WHERE ${filter}`,
+                filterParameters
+            ),
+            pool.query(
+                `SELECT id, reading_date::text AS reading_date, time_slot, value, created_at, updated_at
+                 FROM readings
+                 WHERE ${filter}
+                 ORDER BY reading_date DESC,
+                   CASE time_slot
+                     WHEN 'Morning (fasting)' THEN 1
+                     WHEN 'After breakfast' THEN 2
+                     WHEN 'After lunch' THEN 3
+                     WHEN 'After dinner' THEN 4
+                   END ASC,
+                   id DESC
+                 LIMIT $${filterParameters.length + 1}
+                 OFFSET $${filterParameters.length + 2}`,
+                [...filterParameters, limit, offset]
+            ),
+        ]);
+        const totalRecords = Number(countResult.rows[0].total_records);
+        const totalPages = Math.ceil(totalRecords / limit);
+
+        return res.status(200).json({
+            readings: readingsResult.rows,
+            pagination: {
+                currentPage: page,
+                limit,
+                totalRecords,
+                totalPages,
+                hasNextPage: page < totalPages,
+                hasPreviousPage: page > 1,
+            },
+        });
     } catch (error) {
         console.error("List readings error:", error);
         return res.status(500).json({ message: "Unable to load readings" });

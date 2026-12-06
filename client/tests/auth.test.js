@@ -2,12 +2,12 @@ import React from "react";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { renderWithRouter } from "../test-utils";
-import { api } from "../services/api";
-import Login from "./login";
-import Signup from "./signup";
+import { renderWithRouter } from "../src/test-utils";
+import { api } from "../src/services/api";
+import Login from "../src/pages/login";
+import Signup from "../src/pages/signup";
 
-jest.mock("../services/api", () => ({
+jest.mock("../src/services/api", () => ({
   api: {
     login: jest.fn(),
     signup: jest.fn(),
