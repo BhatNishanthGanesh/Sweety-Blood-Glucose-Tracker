@@ -1,4 +1,9 @@
-const API_URL = process.env.REACT_APP_API_URL || "http://localhost:5000/api";
+const configuredApiUrl =
+  process.env.REACT_APP_API_URL || "http://localhost:5000/api";
+const normalizedApiUrl = configuredApiUrl.replace(/\/+$/, "");
+const API_URL = normalizedApiUrl.endsWith("/api")
+  ? normalizedApiUrl
+  : `${normalizedApiUrl}/api`;
 
 const request = async (path, { method = "GET", body, authenticated = true } = {}) => {
   const headers = {};

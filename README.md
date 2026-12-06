@@ -23,6 +23,8 @@ The application is made up of:
 - [Useful Docker commands](#useful-docker-commands)
 - [Database and persistence](#database-and-persistence)
 - [Seed demo data](#seed-demo-data)
+- [Deploy backend to Vercel with Neon](#deploy-backend-to-vercel-with-neon)
+- [Deploy frontend to Vercel](#deploy-frontend-to-vercel)
 - [Local development without Docker](#local-development-without-docker)
 - [Troubleshooting](#troubleshooting)
 - [Project structure](#project-structure)
@@ -70,14 +72,15 @@ commit `.env` to Git.
 | `DB_USER` | PostgreSQL role created for the application. | `sweety` |
 | `DB_PASSWORD` | Password for the PostgreSQL role. Replace this placeholder with a strong random password. | `replace-with-a-long-random-password` |
 | `JWT_SECRET` | Secret used by the API to sign and verify login tokens. Replace this placeholder with a separate strong random secret. | `replace-with-a-long-random-secret` |
+| `FRONTEND_URL` | Frontend origin allowed by the API's CORS policy. Use the local URL for Docker, or the deployed frontend origin in Vercel. | `http://localhost:3000` |
 | `FRONTEND_PORT` | Host port for the frontend. | `3000` |
 | `BACKEND_PORT` | Host port for direct API access. | `5000` |
 | `DATABASE_PORT` | Host port for connecting to PostgreSQL from outside Docker. | `5433` |
 
 Compose passes the database settings and `JWT_SECRET` from the root `.env` to
-the backend container. It sets the container's `DB_HOST=db`, `DB_PORT=5432`,
-and `PORT=5000`; those are internal container settings and do not need to be
-added to the root `.env`.
+the backend container. It sets `FRONTEND_URL` to the local frontend origin by
+default, plus `DB_HOST=db`, `DB_PORT=5432`, and `PORT=5000`; those are internal
+container settings and do not need to be added to the root `.env`.
 
 The root `.env` is for **Docker Compose**. `server/.env` is a separate,
 optional file used by `dotenv` when you run the backend directly on your
@@ -204,6 +207,84 @@ If the demo email already exists, the seed preserves that user's name and
 password; therefore, the documented password is guaranteed only when the seed
 script creates the user initially.
 
+## Deploy backend to Vercel with Neon
+
+The backend can be deployed independently from the React client. Vercel
+recognizes the existing Express app in [`server/app.js`](./server/app.js), which
+exports the app without starting a listener. Set the Vercel project's **Root
+Directory** to `server`; keep [`server/server.js`](./server/server.js) as the
+local and Docker entry point. No migration is run during a serverless request.
+
+1. Create a Neon PostgreSQL database. Copy its connection string from the Neon
+   Console, preferably the pooled connection string (its hostname contains
+   `-pooler`). Neon connection strings require SSL.
+2. Import this repository into Vercel and set the project's Root Directory to
+   `server`. Vercel's [Express framework detection](https://vercel.com/docs/frameworks/backend/express)
+   uses the existing `app.js` entry point.
+3. Add these environment variables in the Vercel project settings for each
+   environment you deploy:
+
+   | Variable | Value |
+   | --- | --- |
+   | `DATABASE_URL` | The Neon connection string, kept private in Vercel settings. |
+   | `JWT_SECRET` | A strong, unique random secret; do not reuse a sample value. |
+   | `FRONTEND_URL` | The exact deployed frontend origin, such as `https://your-app.vercel.app`, without a path. |
+
+   For multiple allowed frontend origins (for example, production and a preview
+   deployment), separate the origins in `FRONTEND_URL` with commas. The API
+   also allows localhost origins during local development. Requests without an
+   `Origin` header, such as server-to-server requests, are supported.
+4. Before using the API, apply
+   [`002_create_users.sql`](./server/migrations/002_create_users.sql) and
+   [`003_create_readings.sql`](./server/migrations/003_create_readings.sql)
+   once to the database selected in Neon. Use Neon's SQL Editor or `psql` with
+   `DATABASE_URL`. Neon already provides a database, so do not run
+   `001_create_database.sql` there. Schema migrations are never run
+   automatically by the Vercel function.
+5. Deploy the Vercel project. The existing routes are available under
+   `https://<backend-deployment>.vercel.app/api`, for example
+   `/api/auth/login` and `/api/readings`.
+
+The database module uses `DATABASE_URL` when present and enables certificate-
+validated TLS for that connection. Vercel instances use a small connection
+pool; Docker and local development continue to use the existing `DB_HOST`,
+`DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` settings. Keep all actual
+connection strings and secrets in Vercel settings or ignored `.env` files,
+never in source control.
+
+## Deploy frontend to Vercel
+
+The client uses Create React App (`react-scripts`), not Vite. Its start/build
+wrapper loads `VITE_API_URL` and maps it to the variable CRA exposes to browser
+code, so you can use the requested `VITE_API_URL` configuration without
+changing the existing UI or test runner.
+
+1. Import the repository as a separate Vercel project and set **Root
+   Directory** to `client`.
+2. Set `VITE_API_URL` in the Vercel project's Environment Variables to the
+   backend origin:
+
+   ```text
+   https://sweety-blood-glucose-tracker-pi.vercel.app
+   ```
+
+   Do not add a trailing slash or `/api`. The frontend appends `/api` because
+   the Express routes are mounted under that path. Set this variable for each
+   Vercel environment you deploy, then redeploy the frontend.
+3. Set the backend project's `FRONTEND_URL` to the deployed frontend's origin
+   so its CORS policy permits browser requests.
+
+For local development, copy [`client/.env.example`](./client/.env.example) to
+`client/.env` and set `VITE_API_URL` to the backend origin you want. The local
+default when it is unset is `http://localhost:5000/api`. The ignored
+`client/.env` in this working copy is configured for the supplied production
+backend URL; it is not included in Git. Vercel uses its own project
+environment-variable settings rather than this local file.
+
+Docker/Nginx remains configured with `REACT_APP_API_URL=/api`. The frontend
+keeps that setting unchanged, and the URL normalization avoids turning it into
+`/api/api`; Nginx continues to proxy `/api/` to the backend container.
+
 ## Local development without Docker
 
 This option requires you to install Node.js and PostgreSQL locally. The server
@@ -223,21 +304,18 @@ script. The client uses Create React App's `npm start`.
 
    If the `sweety` database already exists, skip the first command. Substitute
    your local PostgreSQL roles where indicated.
-3. Create `server/.env` for direct backend development. It is separate from the
-   root Compose `.env`:
+3. Create `server/.env` for direct backend development from
+   [`server/.env.example`](./server/.env.example). It is separate from the root
+   Compose `.env`:
 
-   ```dotenv
-   PORT=5000
-   DB_HOST=localhost
-   DB_PORT=5432
-   DB_NAME=sweety
-   DB_USER=your_local_postgres_role
-   DB_PASSWORD=your_local_postgres_password
-   JWT_SECRET=your_own_random_secret
+   ```powershell
+   Copy-Item server/.env.example server/.env
    ```
 
-   Use your own local database credentials and a strong random JWT secret; do
-   not commit this file.
+   On macOS or Linux, use `cp server/.env.example server/.env`. Replace the
+   database and JWT placeholders with your own values; do not commit this file.
+   To connect locally to Neon instead, set `DATABASE_URL` and leave it
+   non-empty; it takes precedence over the `DB_*` settings.
 4. In one terminal, install and start the backend:
 
    ```shell
@@ -254,9 +332,8 @@ script. The client uses Create React App's `npm start`.
    npm start
    ```
 
-   The frontend's default local API URL is `http://localhost:5000/api`. If you
-   change the API URL for local development, set `REACT_APP_API_URL` for the
-   React build/dev server.
+   The frontend defaults to `http://localhost:5000/api` when `VITE_API_URL` is
+   unset. Set `VITE_API_URL` in `client/.env` to override it.
 
 ## Troubleshooting
 
@@ -356,6 +433,7 @@ Sweety-Blood-Glucose-Tracker/
 │   └── tests/
 └── server/
     ├── .dockerignore
+    ├── .env.example
     ├── .gitignore
     ├── Dockerfile
     ├── app.js
