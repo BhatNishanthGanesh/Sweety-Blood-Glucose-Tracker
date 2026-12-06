@@ -1,34 +1,339 @@
-# Sweety-Blood-Glucose-Tracker
+# Sweety – Blood Glucose Tracker
 
-## Glucose readings
+Sweety helps people record and review blood glucose readings. It includes
+account registration and login, a dashboard for adding and managing readings,
+date filtering, and daily/monthly reports.
 
-Apply the readings schema once to the PostgreSQL database configured for the
-server. For example, from the project root:
+The application is made up of:
 
-```powershell
-psql -h localhost -p 5432 -U your_db_user -d your_database -f server/migrations/001_create_readings.sql
+- **Frontend:** React single-page application built with Create React App.
+- **Backend:** Node.js and Express API.
+- **Database:** PostgreSQL.
+- **Docker architecture:** Docker Compose runs the React production build in
+  unprivileged Nginx, the Express API, and PostgreSQL. Nginx serves the frontend
+  and proxies `/api` requests to the backend over Compose's private network.
+
+## Table of contents
+
+- [Prerequisites](#prerequisites)
+- [Clone the repository](#clone-the-repository)
+- [Configure environment variables](#configure-environment-variables)
+- [Run with Docker Compose](#run-with-docker-compose)
+- [Access the application](#access-the-application)
+- [Useful Docker commands](#useful-docker-commands)
+- [Database and persistence](#database-and-persistence)
+- [Local development without Docker](#local-development-without-docker)
+- [Troubleshooting](#troubleshooting)
+- [Project structure](#project-structure)
+
+## Prerequisites
+
+- Git
+- Docker Desktop
+- Docker Compose v2, included with Docker Desktop
+
+When using Docker, you do **not** need to install Node.js or PostgreSQL
+separately. Docker Desktop must be running before you use Compose.
+
+## Clone the repository
+
+Replace `<repository-url>` with the URL for this repository:
+
+```shell
+git clone <repository-url>
+cd Sweety-Blood-Glucose-Tracker
 ```
 
-The migration expects the existing `users` table and creates the `readings`
-table, validation constraints, and indexes.
+Run the remaining Docker commands from the repository root.
 
-Start the API and frontend in separate terminals:
+## Configure environment variables
 
-```powershell
-cd server
-npm start
-```
+The root [`.env.example`](./.env.example) contains the Docker Compose settings.
+Create your own root `.env` file from it:
 
 ```powershell
-cd client
-npm start
+Copy-Item .env.example .env
+notepad .env
 ```
 
-Create an account or log in, then open `/dashboard` to add, filter, edit, and
-delete readings. The API routes under `/api/readings` require the JWT returned
-by `/api/auth/login` as a `Bearer` token.
+On macOS or Linux, use `cp .env.example .env` and edit `.env` with your
+preferred text editor.
 
-Open `/reports` while logged in to view daily, month-to-date, and previous
-month reports. The authenticated report endpoints are `/api/reports/daily`,
-`/api/reports/month-to-date`, and `/api/reports/monthly`; each accepts a
-`YYYY-MM-DD` `date` query parameter.
+Replace the password and JWT placeholders with **your own strong, unique,
+randomly generated secrets**. Do not reuse example values, share secrets, or
+commit `.env` to Git.
+
+| Variable | Purpose | Safe starting/example value |
+| --- | --- | --- |
+| `DB_NAME` | PostgreSQL database name used by Postgres and the API. | `sweety` |
+| `DB_USER` | PostgreSQL role created for the application. | `sweety` |
+| `DB_PASSWORD` | Password for the PostgreSQL role. Replace this placeholder with a strong random password. | `replace-with-a-long-random-password` |
+| `JWT_SECRET` | Secret used by the API to sign and verify login tokens. Replace this placeholder with a separate strong random secret. | `replace-with-a-long-random-secret` |
+| `FRONTEND_PORT` | Host port for the frontend. | `3000` |
+| `BACKEND_PORT` | Host port for direct API access. | `5000` |
+| `DATABASE_PORT` | Host port for connecting to PostgreSQL from outside Docker. | `5433` |
+
+Compose passes the database settings and `JWT_SECRET` from the root `.env` to
+the backend container. It sets the container's `DB_HOST=db`, `DB_PORT=5432`,
+and `PORT=5000`; those are internal container settings and do not need to be
+added to the root `.env`.
+
+The root `.env` is for **Docker Compose**. `server/.env` is a separate,
+optional file used by `dotenv` when you run the backend directly on your
+computer. Docker Compose supplies the backend container's environment itself,
+so you do **not** need to create `server/.env` to use Docker.
+
+## Run with Docker Compose
+
+Build the images and start the application in the background:
+
+```shell
+docker compose up --build -d
+```
+
+On startup:
+
+1. Compose creates a private network and the persistent `postgres_data` volume.
+2. On a **fresh** database volume, Postgres creates the database from `DB_NAME`
+   and runs the users and readings SQL migrations. It then passes its
+   `pg_isready` health check.
+3. The backend starts after PostgreSQL is healthy. Its health check verifies a
+   database query and that the API responds.
+4. The frontend starts after the backend is healthy.
+
+Check that all services are healthy with:
+
+```shell
+docker compose ps
+```
+
+## Access the application
+
+- Frontend: [http://localhost:3000](http://localhost:3000)
+- Backend API: [http://localhost:5000](http://localhost:5000)
+- PostgreSQL host connection: `localhost:5433`
+
+These are the default **host** ports. Change them in the root `.env` if a port
+is already in use. The PostgreSQL container listens internally on port `5432`;
+port `5433` is only the host-side mapping.
+
+The frontend uses a relative `/api` URL. Nginx forwards those requests to the
+backend container, so the browser does not need to resolve the internal
+Compose hostname `backend`.
+
+## Useful Docker commands
+
+Run from the repository root:
+
+| Command | What it does |
+| --- | --- |
+| `docker compose ps` | Shows the service state, health, and port mappings. |
+| `docker compose logs -f` | Follows logs from all services; press Ctrl+C to stop following. |
+| `docker compose logs backend` | Shows backend logs. |
+| `docker compose logs frontend` | Shows frontend/Nginx logs. |
+| `docker compose logs db` | Shows PostgreSQL and initial migration logs. |
+| `docker compose down` | Stops and removes containers and the Compose network; keeps database data. |
+| `docker compose up -d` | Starts services in the background using existing images. |
+| `docker compose build --no-cache` | Rebuilds images without using cached build layers. Run `docker compose up -d` afterward to start the rebuilt images. |
+
+To rebuild and start after changing application source code, you can also run:
+
+```shell
+docker compose up --build -d
+```
+
+> **Warning:** `docker compose down -v` deletes the persistent database volume
+> and its data. Do not use it unless you intentionally want to reset the
+> database.
+
+## Database and persistence
+
+- PostgreSQL runs in its own container.
+- The backend connects to hostname `db` on the internal Docker network, using
+  port `5432`. Do not set `DB_HOST=localhost` in the Compose configuration.
+- Host port `5433` is only for tools running outside Docker to connect to the
+  database. It can be changed with `DATABASE_PORT`.
+- Database files are stored in the named `postgres_data` Docker volume. They
+  persist across container restarts and `docker compose down`.
+- On first initialization of an empty volume, the Postgres image creates
+  `DB_NAME`, then runs
+  [`002_create_users.sql`](./server/migrations/002_create_users.sql) and
+  [`003_create_readings.sql`](./server/migrations/003_create_readings.sql).
+  `DB_NAME` is created by Postgres itself; the existing
+  [`001_create_database.sql`](./server/migrations/001_create_database.sql)
+  script is therefore not run by Compose.
+- Postgres only runs its initialization scripts for a **new, empty** data
+  directory. When an existing `postgres_data` volume is reused, existing data
+  remains and initialization migrations do not run again. Apply future schema
+  migrations to that database explicitly; do not delete the volume to apply a
+  schema change.
+
+## Local development without Docker
+
+This option requires you to install Node.js and PostgreSQL locally. The server
+uses `npm start` to run and `npm run dev` for its existing nodemon development
+script. The client uses Create React App's `npm start`.
+
+1. Start your local PostgreSQL service.
+2. For a new local database, run the SQL files in order. The first script
+   creates a database named `sweety`; run it while connected to an existing
+   maintenance database such as `postgres`:
+
+   ```shell
+   psql -h localhost -p 5432 -U <postgres-admin-user> -d postgres -f server/migrations/001_create_database.sql
+   psql -h localhost -p 5432 -U <database-user> -d sweety -f server/migrations/002_create_users.sql
+   psql -h localhost -p 5432 -U <database-user> -d sweety -f server/migrations/003_create_readings.sql
+   ```
+
+   If the `sweety` database already exists, skip the first command. Substitute
+   your local PostgreSQL roles where indicated.
+3. Create `server/.env` for direct backend development. It is separate from the
+   root Compose `.env`:
+
+   ```dotenv
+   PORT=5000
+   DB_HOST=localhost
+   DB_PORT=5432
+   DB_NAME=sweety
+   DB_USER=your_local_postgres_role
+   DB_PASSWORD=your_local_postgres_password
+   JWT_SECRET=your_own_random_secret
+   ```
+
+   Use your own local database credentials and a strong random JWT secret; do
+   not commit this file.
+4. In one terminal, install and start the backend:
+
+   ```shell
+   cd server
+   npm ci
+   npm start
+   ```
+
+5. In another terminal, install and start the frontend:
+
+   ```shell
+   cd client
+   npm ci
+   npm start
+   ```
+
+   The frontend's default local API URL is `http://localhost:5000/api`. If you
+   change the API URL for local development, set `REACT_APP_API_URL` for the
+   React build/dev server.
+
+## Troubleshooting
+
+### Docker Desktop is not running
+
+Start Docker Desktop and wait for its engine to finish starting. Verify it is
+available with:
+
+```shell
+docker info
+```
+
+Then retry `docker compose up --build -d`.
+
+### A port is already allocated
+
+Change the corresponding host port in the root `.env`:
+
+- `FRONTEND_PORT` defaults to `3000`.
+- `BACKEND_PORT` defaults to `5000`.
+- `DATABASE_PORT` defaults to `5433`.
+
+Restart with `docker compose up -d`. The internal backend and PostgreSQL ports
+remain `5000` and `5432`, respectively.
+
+### A container is unhealthy
+
+Check status and service logs:
+
+```shell
+docker compose ps
+docker compose logs db backend frontend
+```
+
+PostgreSQL must become healthy before the backend starts, and the backend must
+be healthy before the frontend starts. Resolve the specific error in the
+unhealthy service's logs, then retry with `docker compose up -d`.
+
+### Database connection errors
+
+For Docker Compose, confirm the root `.env` has matching `DB_NAME`, `DB_USER`,
+and `DB_PASSWORD` values, and that the backend connects to `DB_HOST=db` and
+internal `DB_PORT=5432`. Check `docker compose ps` and `docker compose logs db
+backend`. Do not use `localhost` as the backend's database hostname inside
+Compose.
+
+### Required environment variable is missing
+
+Confirm you created the root `.env` from `.env.example` and replaced both
+secret placeholders. Compose requires `DB_PASSWORD` and `JWT_SECRET`; it will
+report a configuration error if either is missing. Do not paste secret values
+into logs or support requests.
+
+### Frontend cannot reach the backend
+
+Confirm all services are healthy with `docker compose ps`, then inspect
+`docker compose logs frontend backend`. In Docker mode, browser API requests
+should use `/api`, and Nginx forwards that path to the `backend` service. The
+backend's host port is for direct access and is not the hostname used by
+frontend containers.
+
+### Intentionally reset the database
+
+This permanently removes the database volume and all stored readings and
+accounts:
+
+```shell
+docker compose down -v
+docker compose up --build -d
+```
+
+Only run this when you intentionally want a fresh database. Postgres will
+recreate it and rerun the initialization migrations.
+
+## Project structure
+
+```text
+Sweety-Blood-Glucose-Tracker/
+├── .dockerignore
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── README.md
+├── client/
+│   ├── .dockerignore
+│   ├── .gitignore
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── public/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── validators/
+│   └── tests/
+└── server/
+    ├── .dockerignore
+    ├── .gitignore
+    ├── Dockerfile
+    ├── app.js
+    ├── server.js
+    ├── package.json
+    ├── package-lock.json
+    ├── config/
+    ├── controllers/
+    ├── middleware/
+    ├── migrations/
+    │   ├── 001_create_database.sql
+    │   ├── 002_create_users.sql
+    │   └── 003_create_readings.sql
+    ├── routes/
+    ├── tests/
+    └── validators/
+```
