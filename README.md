@@ -24,6 +24,7 @@ The application is made up of:
 - [Database and persistence](#database-and-persistence)
 - [Seed demo data](#seed-demo-data)
 - [Deploy backend to Vercel with Neon](#deploy-backend-to-vercel-with-neon)
+- [Deploy frontend to Vercel](#deploy-frontend-to-vercel)
 - [Local development without Docker](#local-development-without-docker)
 - [Troubleshooting](#troubleshooting)
 - [Project structure](#project-structure)
@@ -244,17 +245,45 @@ local and Docker entry point. No migration is run during a serverless request.
    `https://<backend-deployment>.vercel.app/api`, for example
    `/api/auth/login` and `/api/readings`.
 
-If you deploy the React client separately, set its build-time
-`REACT_APP_API_URL` to `https://<backend-deployment>.vercel.app/api`, then
-redeploy the client. Set the backend's `FRONTEND_URL` to the client's origin.
-The client uses Create React App, so `REACT_APP_API_URL` is read at build time.
-
 The database module uses `DATABASE_URL` when present and enables certificate-
 validated TLS for that connection. Vercel instances use a small connection
 pool; Docker and local development continue to use the existing `DB_HOST`,
 `DB_PORT`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` settings. Keep all actual
 connection strings and secrets in Vercel settings or ignored `.env` files,
 never in source control.
+
+## Deploy frontend to Vercel
+
+The client uses Create React App (`react-scripts`), not Vite. Its start/build
+wrapper loads `VITE_API_URL` and maps it to the variable CRA exposes to browser
+code, so you can use the requested `VITE_API_URL` configuration without
+changing the existing UI or test runner.
+
+1. Import the repository as a separate Vercel project and set **Root
+   Directory** to `client`.
+2. Set `VITE_API_URL` in the Vercel project's Environment Variables to the
+   backend origin:
+
+   ```text
+   https://sweety-blood-glucose-tracker-pi.vercel.app
+   ```
+
+   Do not add a trailing slash or `/api`. The frontend appends `/api` because
+   the Express routes are mounted under that path. Set this variable for each
+   Vercel environment you deploy, then redeploy the frontend.
+3. Set the backend project's `FRONTEND_URL` to the deployed frontend's origin
+   so its CORS policy permits browser requests.
+
+For local development, copy [`client/.env.example`](./client/.env.example) to
+`client/.env` and set `VITE_API_URL` to the backend origin you want. The local
+default when it is unset is `http://localhost:5000/api`. The ignored
+`client/.env` in this working copy is configured for the supplied production
+backend URL; it is not included in Git. Vercel uses its own project
+environment-variable settings rather than this local file.
+
+Docker/Nginx remains configured with `REACT_APP_API_URL=/api`. The frontend
+keeps that setting unchanged, and the URL normalization avoids turning it into
+`/api/api`; Nginx continues to proxy `/api/` to the backend container.
 
 ## Local development without Docker
 
@@ -303,9 +332,8 @@ script. The client uses Create React App's `npm start`.
    npm start
    ```
 
-   The frontend's default local API URL is `http://localhost:5000/api`. If you
-   change the API URL for local development, set `REACT_APP_API_URL` for the
-   React build/dev server.
+   The frontend defaults to `http://localhost:5000/api` when `VITE_API_URL` is
+   unset. Set `VITE_API_URL` in `client/.env` to override it.
 
 ## Troubleshooting
 
