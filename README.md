@@ -13,6 +13,10 @@ The application is made up of:
   unprivileged Nginx, the Express API, and PostgreSQL. Nginx serves the frontend
   and proxies `/api` requests to the backend over Compose's private network.
 
+## 🎥 Project Demo
+
+[![Sweety Demo](https://img.youtube.com/vi/4Nz84h_nBTU/0.jpg)](https://www.youtube.com/watch?v=4Nz84h_nBTU)
+
 ## Table of contents
 
 - [Prerequisites](#prerequisites)
