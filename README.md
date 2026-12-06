@@ -456,3 +456,20 @@ Sweety-Blood-Glucose-Tracker/
     ├── tests/
     └── validators/
 ```
+
+## Notes
+
+### Assumptions
+- Each user can access and manage only their own glucose readings.
+- A maximum of four readings can be recorded per day, one for each time slot.
+- Glucose values must be whole numbers between 40 and 600 mg/dL.
+- Daily reports show readings for the selected date.
+- Month-to-date reports cover the first day of the month through the selected date.
+- Monthly reports cover the entire previous calendar month.
+- Future dates are not allowed.
+
+### Improvements with More Time
+- Introduce charts to visualize glucose trends.
+- Expand frontend and backend test coverage.
+- Improve accessibility and UI responsiveness.
+- Explore Redis caching for frequently accessed reports.
